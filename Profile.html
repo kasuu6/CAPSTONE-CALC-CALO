@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Healthy Profile Dashboard</title>
+  <link href="https://fonts.googleapis.com/css?family=Montserrat:700,400&display=swap" rel="stylesheet">
+</head>
+<body>
+  <button class="btn" id="backBtn" style="
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      z-index: 1000;
+      margin: 0;
+      padding: 0.6rem 1.2rem;
+      border-radius: 12px;
+  ">← Back</button>
+
+  
+  <div class="profile-container" id="profile">
+    <div style="position:relative;">
+      <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="User Avatar" class="profile-avatar" id="profile-photo">
+      <input type="file" id="photo-input" accept="image/*" style="display:none;">
+      <button id="edit-photo-btn" class="btn" style="position:absolute;top:80px;left:50%;transform:translateX(-50%);padding:0.3rem 1rem;font-size:0.9em;">Edit Photo</button>
+    </div>
+    <div class="profile-name" id="profile-name">John Doe</div>
+    <div class="profile-quote">“Take care of your body. It’s the only place you have to live.”</div>
+    
+    <div class="dashboard-grid">
+      <div class="section-box">
+        <h3>Profile Stats</h3>
+        <form id="profile-form" class="profile-details" autocomplete="off" style="pointer-events:none;opacity:0.7;">
+          <div>
+            <strong>Age:</strong>
+            <input type="number" id="age-input" value="28" min="1" max="120" style="width:60px;" disabled>
+          </div>
+          <div>
+            <strong>Height:</strong>
+            <input type="number" id="height-input" value="175" min="100" max="250" style="width:60px;" disabled> cm
+          </div>
+          <div>
+            <strong>Weight:</strong>
+            <input type="number" id="weight-input" value="72" min="30" max="250" style="width:60px;" disabled> kg
+          </div>
+          <div>
+            <strong>BMI:</strong> <span id="bmi-value"></span>
+          </div>
+          <div>
+            <strong>Daily Calorie Goal:</strong>
+            <input type="number" id="calorie-goal" value="2000" min="1000" max="5000" style="width:80px;" disabled> kcal
+          </div>
+          <div>
+            <strong>Name:</strong>
+            <input type="text" id="name-input" value="John Doe" style="width:140px;" disabled>
+          </div>
+        </form>
+        <div style="margin-top:10px;">
+          <button id="edit-profile-btn" class="btn">Edit</button>
+          <button id="save-profile-btn" class="btn" style="display:none;">Save</button>
+          <button id="cancel-profile-btn" class="btn" style="display:none;">Cancel</button>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <h3>Progress Tracker</h3>
+        <div id="calendar"></div>
+        <div class="progress-bar-bg">
+          <div id="progress-bar" class="progress-bar-fill" style="width:0%"></div>
+        </div>
+        <div id="progress-info" style="margin-top:8px; color:var(--primary-dark); font-weight:500;"></div>
+      </div>
+    </div>
+
+    <div class="chatbot-container">
+      <h3>AI Nutrition Assistant</h3>
+      <div id="chatbot-window" class="chat-messages"></div>
+      <div class="chat-input-container" style="display: flex; gap: 10px; padding: 10px 0 0 0;">
+        <input id="chatbot-input" type="text" 
+          placeholder="Ask about meal plans, calories, or nutrition advice..." >
+        <button id="sendMessage" class="btn">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Theme animation
+    const profile = document.getElementById('profile');
+    window.addEventListener('DOMContentLoaded', () => setTimeout(() => profile.classList.add('show'), 100));
+
+    // Back button
+    document.getElementById('backBtn').addEventListener('click', () => {
+      profile.classList.add('fade-out');
+      setTimeout(() => window.location.href = 'calcu.html', 800);
+    });
+
+    // BMI calculation
+    const heightCm = 175, weightKg = 72;
+    document.getElementById('bmi-value').textContent = (weightKg/((heightCm/100)**2)).toFixed(1);
+
+    // Progress Tracker
+    function renderCalendar() {
+      const today = new Date(), days = [];
+      for(let i=0;i<7;i++){ const d = new Date(today); d.setDate(today.getDate()-today.getDay()+i); days.push(d);}
+      let html = '<table class="calendar-table" style="width:100%;"><tr>';
+      days.forEach(d => html += `<th>${d.toLocaleDateString(undefined,{weekday:'short'})}</th>`);
+      html += '</tr><tr>';
+      days.forEach(d => html += `<td><input type="checkbox" id="day${d.getDay()}" /></td>`);
+      html += '</tr></table>';
+      document.getElementById('calendar').innerHTML = html;
+    }
+    function updateProgress() {
+      let checked = 0; for(let i=0;i<7;i++) if(document.getElementById('day'+i).checked) checked++;
+      document.getElementById('progress-info').textContent = `You've followed your meal plan ${checked} out of 7 days this week!`;
+      document.getElementById('progress-bar').style.width = `${checked*100/7}%`;
+    }
+    renderCalendar(); for(let i=0;i<7;i++) document.getElementById('day'+i).addEventListener('change',updateProgress);
+
+    // Chatbot logic
+    const chatbotResponses = {
+      greetings: [
+        "Hello! I'm your nutrition assistant. How can I help you today?",
+        "Hi! Ready to support your healthy journey. What would you like to know?"
+      ],
+      bmi: (height, weight) => {
+        const bmi = calculateBMI(height, weight);
+        return `Your BMI is ${bmi.toFixed(1)}. ${getBMIAdvice(bmi)}`;
+      },
+      calories: (userData) => calculateCalorieResponse(userData),
+      mealPlan: (calories) => generateDetailedMealPlan(calories),
+      nutrients: "Key nutrients for optimal health:\n• Protein: 10-35% of daily calories\n• Carbohydrates: 45-65%\n• Healthy Fats: 20-35%\n• Fiber: 25-30g/day\n• Water: 2-3L/day",
+      default: "I can help you with:\n• BMI calculation\n• Daily calorie needs\n• Meal planning\n• Nutrition advice\n\nWhat would you like to know?"
+    };
+
+    function calculateBMI(height, weight) {
+      return weight / ((height / 100) ** 2);
+    }
+    function getBMIAdvice(bmi) {
+      if (bmi < 18.5) return "You're underweight. Focus on nutrient-dense foods and gradual healthy weight gain.";
+      if (bmi < 25) return "You're in a healthy weight range! Keep up your balanced diet and regular activity.";
+      if (bmi < 30) return "You're overweight. Consider small changes to your diet and activity for gradual weight loss.";
+      return "Your BMI indicates obesity. Please consult a healthcare provider for a personalized plan.";
+    }
+    function calculateCalorieResponse(userData) {
+      const { age, height, weight, gender, activityLevel } = userData;
+      let bmr;
+      if (gender === 'male') {
+        bmr = (10 * weight) + (6.25 * height) - (5 * age) + 5;
+      } else {
+        bmr = (10 * weight) + (6.25 * height) - (5 * age) - 161;
+      }
+      const activityFactors = {
+        sedentary: 1.2,
+        light: 1.375,
+        moderate: 1.55,
+        active: 1.725,
+        veryActive: 1.9
+      };
+      const dailyCalories = Math.round(bmr * activityFactors[activityLevel || 'moderate']);
+      return `Based on your profile (${gender}, ${age}y, ${height}cm, ${weight}kg):\n• BMR: ${Math.round(bmr)} cal/day\n• Total Daily Needs: ${dailyCalories} cal/day\nWould you like a meal plan based on these calories?`;
+    }
+    function generateDetailedMealPlan(calories) {
+      const meals = {
+        breakfast: {
+          percent: 0.3,
+          options: [
+            { name: "Oatmeal with banana & almonds", protein: 15, carbs: 45, fat: 12 },
+            { name: "Greek yogurt parfait with berries", protein: 20, carbs: 35, fat: 10 },
+            { name: "Whole grain toast with eggs & avocado", protein: 18, carbs: 30, fat: 15 }
+          ]
+        },
+        lunch: {
+          percent: 0.35,
+          options: [
+            { name: "Grilled chicken salad", protein: 30, carbs: 20, fat: 15 },
+            { name: "Quinoa bowl with tofu & veggies", protein: 25, carbs: 45, fat: 12 },
+            { name: "Turkey wrap with greens", protein: 28, carbs: 35, fat: 12 }
+          ]
+        },
+        dinner: {
+          percent: 0.35,
+          options: [
+            { name: "Baked salmon with quinoa & veggies", protein: 35, carbs: 30, fat: 15 },
+            { name: "Lean beef stir-fry with brown rice", protein: 32, carbs: 40, fat: 13 },
+            { name: "Chickpea curry with basmati rice", protein: 20, carbs: 50, fat: 10 }
+          ]
+        }
+      };
+      const mealPlan = {};
+      for (const [meal, data] of Object.entries(meals)) {
+        const mealCalories = Math.round(calories * data.percent);
+        const randomMeal = data.options[Math.floor(Math.random() * data.options.length)];
+        mealPlan[meal] = {
+          calories: mealCalories,
+          meal: randomMeal
+        };
+      }
+      return `Here's your personalized ${calories} calorie meal plan:\n\n🍳 Breakfast (${mealPlan.breakfast.calories} cal):\n${mealPlan.breakfast.meal.name}\n(P: ${mealPlan.breakfast.meal.protein}g | C: ${mealPlan.breakfast.meal.carbs}g | F: ${mealPlan.breakfast.meal.fat}g)\n\n🥗 Lunch (${mealPlan.lunch.calories} cal):\n${mealPlan.lunch.meal.name}\n(P: ${mealPlan.lunch.meal.protein}g | C: ${mealPlan.lunch.meal.carbs}g | F: ${mealPlan.lunch.meal.fat}g)\n\n🍽️ Dinner (${mealPlan.dinner.calories} cal):\n${mealPlan.dinner.meal.name}\n(P: ${mealPlan.dinner.meal.protein}g | C: ${mealPlan.dinner.meal.carbs}g | F: ${mealPlan.dinner.meal.fat}g)\n\n💡 Tip: Stay hydrated and try to eat every 3-4 hours. Would you like specific recipes for any of these meals?`;
+    }
+
+    // Chatbot UI
+    document.addEventListener('DOMContentLoaded', function() {
+      const chatWindow = document.getElementById('chatbot-window');
+      const chatInput = document.getElementById('chatbot-input');
+      const sendButton = document.getElementById('sendMessage');
+
+      function addMessage(message, isUser = false) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${isUser ? 'user-message' : 'bot-message'}`;
+        messageDiv.textContent = message;
+        chatWindow.appendChild(messageDiv);
+        setTimeout(() => {
+          chatWindow.scrollTop = chatWindow.scrollHeight;
+        }, 10);
+      }
+
+      function processUserInput(input) {
+        const msgLower = input.toLowerCase();
+        const userData = {
+          age: 28,
+          height: 175,
+          weight: 72,
+          gender: 'male',
+          activityLevel: 'moderate',
+          dailyCalories: parseInt(document.getElementById('calorie-goal').textContent)
+        };
+        if (msgLower.match(/^(hello|hi|hey|help)/i)) {
+          return chatbotResponses.greetings[Math.floor(Math.random() * chatbotResponses.greetings.length)];
+        } 
+        else if (msgLower.includes('bmi')) {
+          return chatbotResponses.bmi(userData.height, userData.weight);
+        }
+        else if (msgLower.includes('calorie') || msgLower.includes('tdee') || msgLower.includes('calories')) {
+          return chatbotResponses.calories(userData);
+        }
+        else if (msgLower.includes('meal plan') || msgLower.includes('what should i eat')) {
+          return chatbotResponses.mealPlan(userData.dailyCalories);
+        }
+        else if (msgLower.includes('nutrient') || msgLower.includes('vitamin') || msgLower.includes('mineral')) {
+          return chatbotResponses.nutrients;
+        }
+        else if (msgLower.includes('weight loss') || msgLower.includes('lose weight')) {
+          return `Based on your current weight of ${userData.weight}kg, a safe weight loss goal is 0.5-1kg per week. This requires a caloric deficit of 500-750 calories per day. Would you like a meal plan for weight loss?`;
+        }
+        else if (msgLower.includes('exercise') || msgLower.includes('workout')) {
+          return "For optimal health, combine your nutrition plan with:\n• 150 min moderate aerobic activity/week\n• Strength training 2x/week\n• Regular stretching\n\nWould you like specific exercise recommendations?";
+        }
+        else {
+          return chatbotResponses.default;
+        }
+      }
+
+      function sendMessage() {
+        const message = chatInput.value.trim();
+        if (!message) return;
+        addMessage(message, true);
+        chatInput.value = '';
+        chatInput.disabled = true;
+        sendButton.disabled = true;
+        const typingIndicator = document.createElement('div');
+        typingIndicator.className = 'message bot-message';
+        typingIndicator.textContent = 'Typing...';
+        chatWindow.appendChild(typingIndicator);
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+        setTimeout(() => {
+          chatWindow.removeChild(typingIndicator);
+          const response = processUserInput(message);
+          addMessage(response, false);
+          chatInput.disabled = false;
+          sendButton.disabled = false;
+          chatInput.focus();
+        }, 800);
+      }
+
+      sendButton.addEventListener('click', sendMessage);
+      chatInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') sendMessage();
+      });
+
+      if (chatWindow.childElementCount === 0) {
+        addMessage("👋 Welcome! I'm your AI Nutrition Assistant. Ask me about meal plans, calories, BMI, or healthy habits.", false);
+      }
+    });
+  </script>
+    <style>
+    :root {
+      --primary: #43b581;
+      --primary-dark: #388e3c;
+      --background: #f7faf7;
+      --card-bg: #ffffff;
+      --text-main: #222;
+      --text-muted: #6c7a6c;
+      --accent: #43b581;
+      --border-radius: 18px;
+      --shadow: 0 8px 32px rgba(67, 181, 129, 0.08);
+      --transition: 0.5s cubic-bezier(.4,2,.3,1);
+    }
+    body {
+      font-family: 'Montserrat', Arial, sans-serif;
+      background: var(--background);
+      color: var(--text-main);
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      transition: background var(--transition), color var(--transition);
+    }
+    .profile-container {
+      max-width: 540px;
+      margin: 3% auto;
+      padding: 2.5rem 2rem 2rem 2rem;
+      border-radius: var(--border-radius);
+      background: var(--card-bg);
+      box-shadow: var(--shadow);
+      transition: box-shadow var(--transition), background var(--transition);
+      opacity: 0;
+      transform: translateY(40px);
+      text-align: center;
+      position: relative;
+    }
+    .profile-container.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .profile-avatar {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      border: 5px solid var(--primary);
+      margin: 0 auto 18px auto;
+      box-shadow: 0 2px 12px rgba(67, 181, 129, 0.15);
+      display: block;
+      object-fit: cover;
+      background: #eafbe7;
+    }
+    .profile-name {
+      font-size: 2.2em;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 6px;
+      letter-spacing: 1px;
+    }
+    .profile-quote {
+      font-size: 1.1em;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+      font-style: italic;
+      letter-spacing: 0.5px;
+    }
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 22px;
+      margin-top: 18px;
+    }
+    .section-box {
+      background: #f4fff4;
+      border-radius: var(--border-radius);
+      padding: 22px 18px;
+      margin-bottom: 0;
+      text-align: left;
+      border: 1px solid #e0f2e9;
+      box-shadow: 0 2px 8px rgba(67, 181, 129, 0.06);
+      transition: background var(--transition);
+    }
+    .section-box h3 {
+      color: var(--primary-dark);
+      margin-top: 0;
+      margin-bottom: 12px;
+      font-size: 1.18em;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .profile-details div {
+      margin-bottom: 7px;
+      font-size: 1em;
+    }
+    .profile-details strong {
+      color: var(--primary-dark);
+      font-weight: 600;
+    }
+    .progress-bar-bg {
+      background: #eafbe7;
+      border-radius: 10px;
+      height: 18px;
+      width: 100%;
+      margin: 10px 0;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      background: linear-gradient(90deg, #43b581 60%, #a8e6cf 100%);
+      height: 100%;
+      border-radius: 10px;
+      transition: width 0.7s;
+    }
+    .calendar-table th, .calendar-table td {
+      padding: 6px 0;
+      text-align: center;
+      font-size: 0.98em;
+    }
+    .calendar-table input[type="checkbox"] {
+      accent-color: var(--primary);
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    }
+    .chatbot-container {
+      background: #eafbe7;
+      border-radius: var(--border-radius);
+      padding: 20px 16px 16px 16px;
+      margin-top: 22px;
+      box-shadow: 0 2px 8px rgba(67, 181, 129, 0.06);
+      text-align: left;
+    }
+    .chatbot-container h3 {
+      color: var(--primary-dark);
+      margin-bottom: 10px;
+      font-size: 1.12em;
+      font-weight: 700;
+    }
+    .chat-messages {
+      height: 260px;
+      overflow-y: auto;
+      padding: 10px;
+      border-radius: 12px;
+      background: #f7faf7;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border: 1px solid #d4ecd7;
+    }
+    .message {
+      padding: 10px 14px;
+      border-radius: 14px;
+      max-width: 80%;
+      word-wrap: break-word;
+      line-height: 1.5;
+      font-size: 1em;
+      box-shadow: 0 1px 4px rgba(67, 181, 129, 0.04);
+    }
+    .user-message {
+      background: var(--primary);
+      color: #fff;
+      margin-left: auto;
+      border-bottom-right-radius: 5px;
+      font-weight: 500;
+    }
+    .bot-message {
+      background: #eafbe7;
+      color: var(--primary-dark);
+      margin-right: auto;
+      border-bottom-left-radius: 5px;
+      white-space: pre-line;
+      font-weight: 400;
+    }
+    #chatbot-input {
+      background: #fff;
+      color: var(--primary-dark);
+      border: 1px solid var(--primary);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 1em;
+      flex: 1;
+      outline: none;
+      transition: border-color 0.3s;
+    }
+    #chatbot-input:focus {
+      border-color: #388e3c;
+    }
+    .btn, button {
+      display: inline-block;
+      padding: 0.7rem 1.5rem;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: bold;
+      text-align: center;
+      color: #fff;
+      background: var(--primary);
+      transition: background var(--transition), transform 0.2s;
+      margin: 0 0 0 10px;
+      box-shadow: none;
+      font-size: 1em;
+    }
+    .btn:hover, button:hover {
+      background: var(--primary-dark);
+      transform: translateY(-2px) scale(1.03);
+    }
+    .fade-out { opacity: 0; transform: translateY(30px); }
+    @media (max-width: 600px) {
+      .profile-container { padding: 1.2rem 0.5rem; }
+      .dashboard-grid { gap: 12px; }
+      .section-box { padding: 14px 7px; }
+      .chatbot-container { padding: 12px 4px 8px 4px; }
+    }
+  </style>
+  <script>
+    // Editable Profile Stats logic with Edit/Save/Cancel
+function updateProfileStats() {
+  const age = parseInt(document.getElementById('age-input').value) || 28;
+  const height = parseInt(document.getElementById('height-input').value) || 175;
+  const weight = parseInt(document.getElementById('weight-input').value) || 72;
+  const bmi = (weight / ((height / 100) ** 2)).toFixed(1);
+  document.getElementById('bmi-value').textContent = bmi;
+  document.getElementById('profile-name').textContent = document.getElementById('name-input').value;
+}
+document.getElementById('profile-form').addEventListener('input', updateProfileStats);
+updateProfileStats();
+
+const profileForm = document.getElementById('profile-form');
+const editBtn = document.getElementById('edit-profile-btn');
+const saveBtn = document.getElementById('save-profile-btn');
+const cancelBtn = document.getElementById('cancel-profile-btn');
+const nameInput = document.getElementById('name-input');
+const profileName = document.getElementById('profile-name');
+
+let originalProfile = {};
+
+editBtn.onclick = function() {
+  profileForm.style.pointerEvents = 'auto';
+  profileForm.style.opacity = '1';
+  Array.from(profileForm.elements).forEach(el => el.disabled = false);
+  editBtn.style.display = 'none';
+  saveBtn.style.display = '';
+  cancelBtn.style.display = '';
+  // Save original values for cancel
+  originalProfile = {
+    age: document.getElementById('age-input').value,
+    height: document.getElementById('height-input').value,
+    weight: document.getElementById('weight-input').value,
+    calorie: document.getElementById('calorie-goal').value,
+    name: nameInput.value
+  };
+};
+
+saveBtn.onclick = function() {
+  profileForm.style.pointerEvents = 'none';
+  profileForm.style.opacity = '0.7';
+  Array.from(profileForm.elements).forEach(el => el.disabled = true);
+  editBtn.style.display = '';
+  saveBtn.style.display = 'none';
+  cancelBtn.style.display = 'none';
+  profileName.textContent = nameInput.value;
+  updateProfileStats();
+};
+
+cancelBtn.onclick = function() {
+  document.getElementById('age-input').value = originalProfile.age;
+  document.getElementById('height-input').value = originalProfile.height;
+  document.getElementById('weight-input').value = originalProfile.weight;
+  document.getElementById('calorie-goal').value = originalProfile.calorie;
+  nameInput.value = originalProfile.name;
+  profileForm.style.pointerEvents = 'none';
+  profileForm.style.opacity = '0.7';
+  Array.from(profileForm.elements).forEach(el => el.disabled = true);
+  editBtn.style.display = '';
+  saveBtn.style.display = 'none';
+  cancelBtn.style.display = 'none';
+  profileName.textContent = nameInput.value;
+  updateProfileStats();
+};
+
+// Profile photo edit
+const photoBtn = document.getElementById('edit-photo-btn');
+const photoInput = document.getElementById('photo-input');
+const profilePhoto = document.getElementById('profile-photo');
+
+photoBtn.onclick = function() {
+  photoInput.click();
+};
+photoInput.onchange = function(e) {
+  const file = e.target.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      profilePhoto.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+};
+  </script>
+</body>
+</html>
